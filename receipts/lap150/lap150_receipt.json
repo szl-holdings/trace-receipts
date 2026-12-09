@@ -1,0 +1,53 @@
+{
+  "lap": "LAP150-FRONTIER-PUSH",
+  "date": "2026-12-08",
+  "seat": "Vibe web CTO seat (GLM), dc_e8b5 rail probe-win 32nd consecutive",
+  "probe_nonce": "OUROBOROS_PROBE_LAP150FRONTIER_Q8X4",
+  "owner_verbatim": "YOUR GREEN PUISH THE FRONERI (green light, push the frontier)",
+  "probe_note": "system claimed device unreachable (web app seat); probe-wins doctrine held, rail echoed clean",
+  "artifacts": {
+    "space": {
+      "repo": "SZLHOLDINGS/leanproof-heatmap",
+      "url": "https://huggingface.co/spaces/SZLHOLDINGS/leanproof-heatmap",
+      "commit": "9258fbe1501ec7a136a58a7305013a1712edb768",
+      "readme_sha256": "fb52a41e27379b69f1320d7b2d75360b2ca59d65985d9103c7fa4de6dea85f2b",
+      "index_sha256": "e5702409585f8903c18ae81c0be3b9d6a6ec028ecb3d0ea6bcacdbfcb1428876",
+      "readback": "both EXACT",
+      "kind": "LeanProofHeatmap v0.1: client-only Lean proof-frontier heatmap, Nemotron LAP149 priority artifact, fail-closed live Hub data, zero fabricated cells, PROOF_PENDING honesty rule"
+    },
+    "theorem_sprint": {
+      "file": "lap150_theorems.lean",
+      "theorems": [
+        "T1 lambdaAggregator_weightedGeomean_correct",
+        "T2 QEDRank_monotone_stakeWeighted",
+        "T3 DSSEReceipt_failClosed_verification",
+        "T4 windingNumber_insideTest_correct"
+      ],
+      "status": "ALL PROOF_PENDING (sorry-marked scaffolds; graduation to PROVED requires lean-rlvr-proving-ground compile receipt)",
+      "build_order": "T2, T1, T3, T4"
+    }
+  },
+  "consults_dispatched": {
+    "kimi": {
+      "model": "kimi-k3.1-pro:cloud",
+      "nonce": "SZL-KIMI-LAP150-FRONTIER-N4R7",
+      "output": "lap150_kimi_study.json",
+      "asks": "LAP151 build queue rank, Trace Receipts schema v1, T2 acceptance bar"
+    },
+    "nemotron": {
+      "model": "nemotron-3-ultra:cloud",
+      "nonce": "SZL-NEMOTRON-LAP150-FRONTIER-P9K2",
+      "output": "lap150_nemotron_study.json",
+      "asks": "proof strategies T1-T4, proving-ground v0.2 checklist, client-only v0.2 feature"
+    }
+  },
+  "github_mirror": "pending at receipt time: additive path on new branch, PR owner-gated (recorded in run)",
+  "gates": {
+    "fire_lock": "stands, zero training fires",
+    "merges": "none, PRs owner-gated",
+    "spend": "zero",
+    "numerics": "fp32",
+    "stomps": "zero (fresh Space, additive paths)",
+    "secrets": "none published"
+  }
+}

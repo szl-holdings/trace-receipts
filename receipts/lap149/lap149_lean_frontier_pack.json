@@ -1,0 +1,44 @@
+{
+  "lap": "LAP149",
+  "date": "2026-12-08",
+  "scope": "Lean 4 formal-verification frontier leaders + szl-lean absorb plan (owner: study all the Lean projects, tweak with our szl-lean)",
+  "frontier_2026": [
+    {
+      "name": "FormalMATH",
+      "what": "benchmark for autoformalization + formal mathematical reasoning of LLMs (ACL ARR 2026)",
+      "absorb": "add a FormalMATH-style autoformalization eval cell to lean-rlvr-proving-ground; estate theorems autoformalized and graded with PASS/FAIL/ABSTAIN/ERROR receipts"
+    },
+    {
+      "name": "DeepSeek-Prover (v2 lineage)",
+      "what": "proof-search RL, best-first search over Lean 4 tactic steps with hindsight replay",
+      "absorb": "wire best-first proof search into lean-rlvr-proving-ground with compile-as-reward already in place; every proof attempt emits a DSSE receipt"
+    },
+    {
+      "name": "AlphaProof (DeepMind)",
+      "what": "IMO-medal formal proof via AlphaZero-style search + autoformalization into Lean",
+      "absorb": "study tree-search orchestration; long-horizon goal for the dojo chain after the 500K nedo fire"
+    },
+    {
+      "name": "LeanDojo",
+      "what": "Lean 4 premise retrieval + ReProver theorem proving benchmark",
+      "absorb": "premise-retrieval module for szl-lean so the Lambda-aggregator corpus extends with retrieved Mathlib lemmas"
+    },
+    {
+      "name": "miniF2F / FrontierMath / AIMO",
+      "what": "graded formal competition benchmarks, AIMO prize track",
+      "absorb": "eval ladder for the proving ground: miniF2F smoke -> FrontierMath stretch; AIMO as the public arena"
+    },
+    {
+      "name": "Mathlib",
+      "what": "the canonical Lean 4 library, our dependency",
+      "absorb": "keep lutar-lean pinned to current Mathlib; formalize the Lambda aggregator uniqueness extension set (QEDRank monotonicity, abstention-calibration bounds)"
+    }
+  ],
+  "szl_lean_next_theorems_queued_for_nemotron_verdict": [
+    "Lambda aggregator strict monotonicity in weights (uniqueness companion)",
+    "QEDRank order-preservation under receipt-set extension",
+    "abstention calibration bound (Brier-style) for the frontier abstention axis",
+    "winding-number inside-test correctness lemma for the LAP104N intersection checker (bridge geometry receipts to Lean)"
+  ],
+  "fahlgren_fusion": "the Lean artifact no one has built (Nemotron verdict pending): a browser-native proof explorer / proof-heatmap showing estate Lean proof activity, same fail-closed live-data doctrine as the release heatmap"
+}
