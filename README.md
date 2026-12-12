@@ -25,3 +25,6 @@ This Space is that plane, client-only and fail-closed:
 - ZERO FABRICATION: every expected digest on this page was computed from the actual published bytes.
 
 Provenance: SZLHOLDINGS/wave-logs mesh/2026-12-09/ouroboros/lap151-trustplane/ receipt pack.
+
+---
+Governance: SZLHOLDINGS estate asset, provenance-governed (measured truth doctrine).
