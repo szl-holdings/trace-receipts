@@ -28,3 +28,15 @@ Provenance: SZLHOLDINGS/wave-logs mesh/2026-12-09/ouroboros/lap151-trustplane/ r
 
 ---
 Governance: SZLHOLDINGS estate asset, provenance-governed (measured truth doctrine).
+
+## Scope and data boundary
+
+Trace Receipts is a client-only receipt verification plane. It fetches pinned artifacts live in the browser and recomputes their sha256 digests with WebCrypto. /receipts/ holds public, secret-scanned copies of the LAP149 Fahlgren study pack and LAP150 frontier-push pack (10 files). The wave-logs dataset itself is private. Whether the repository is non-clinical or excludes PHI or patient data is UNKNOWN.
+
+## What this is NOT
+
+- It does not issue PASS without a live fetch and a byte-exact sha256 match against the pinned digest.
+- It does not treat failed fetches as passes; they render UNKNOWN, including UNKNOWN (401) for pinned-only entries from the private corpus.
+- It does not hide digest mismatches; they render FAIL.
+- It does not display a digest as verified without a live byte match.
+- It does not make the private wave-logs dataset public.
