@@ -30,10 +30,10 @@
 <body>
 <h1>SZL ESTATE — <span>TRACE RECEIPTS</span></h1>
 <div class="sub">receipt trust plane v0.1 · live sha256 verification in your browser · fail-closed · zero fabricated digests</div>
-<div class="banner"><b>HONESTY RULE:</b> PASS = live fetch + WebCrypto sha256 byte-exact match. FAIL = mismatch (displayed, never hidden). UNKNOWN = fetch blocked (private corpus, CORS, network) and the cell stays UNKNOWN. Nothing renders PASS without a live byte match.</div>
+<div class="banner"><b>HONESTY RULE:</b> PASS = live fetch + WebCrypto sha256 byte-exact match. FAIL = mismatch (displayed, never hidden). UNKNOWN = a missing or invalid pin, a blocked fetch (private corpus, CORS, network), or unavailable verification. Nothing renders PASS without a live byte match.</div>
 <div id="summary">verifying …</div>
 <div id="list"></div>
-<footer>receipt copies pinned from wave-logs publish-time readbacks: LAP149 commit <a href="https://huggingface.co/datasets/SZLHOLDINGS/wave-logs/commit/ff8eaa0c716c9200774b9f56defb5ee416978dbf">ff8eaa0c</a>, LAP150 commit <a href="https://huggingface.co/datasets/SZLHOLDINGS/wave-logs/commit/6e3db3683ca9da8d5f3fccd313c73983a35b3e62">6e3db368</a> · private wave-logs entries are digest-pinned only · CTO seat LAP151-TRUSTPLANE · probe win 33rd · <a href="https://huggingface.co/datasets/SZLHOLDINGS/wave-logs/tree/main/mesh/2026-12-09/ouroboros/lap151-trustplane">lap151 receipt pack</a></footer>
+<footer>receipt copies pinned from wave-logs publish-time readbacks: LAP149 commit <a href="https://huggingface.co/datasets/SZLHOLDINGS/wave-logs/commit/ff8eaa0c716c9200774b9f56defb5ee416978dbf">ff8eaa0c</a>, LAP150 commit <a href="https://huggingface.co/datasets/SZLHOLDINGS/wave-logs/commit/6e3db3683ca9da8d5f3fccd313c73983a35b3e62">6e3db368</a> · private wave-logs entries remain unavailable to anonymous verification · CTO seat LAP151-TRUSTPLANE · probe win 33rd · <a href="https://huggingface.co/datasets/SZLHOLDINGS/wave-logs/tree/main/mesh/2026-12-09/ouroboros/lap151-trustplane">lap151 receipt pack</a></footer>
 <script>
 const MANIFEST = [
   {
@@ -113,8 +113,8 @@ const MANIFEST = [
   },
   {
     "url": "https://huggingface.co/datasets/SZLHOLDINGS/wave-logs/resolve/main/mesh/2026-12-09/ouroboros/lap151-r38-verdict/lap151_receipt.json",
-    "sha256": "99a4144fc5afe67acabcb36c718826d6f9b26f36bc949003ee0b9b6c3f62a0",
-    "note": "train seat r38-verdict (private corpus)"
+    "sha256": null,
+    "note": "train seat r38-verdict (private corpus, verified pin unavailable)"
   }
 ];
 (async () => {
@@ -124,12 +124,17 @@ const MANIFEST = [
   for (const e of MANIFEST) {
     const card = document.createElement('div');
     card.className = 'card';
-    card.innerHTML = '<span class="v pending">CHECKING</span><span class="path">' + e.url.split('/').slice(-2).join('/') + '<small>' + e.note + '</small></span><span class="digest">expected sha256 ' + e.sha256.slice(0,16) + '…</span>';
+    card.innerHTML = '<span class="v pending">CHECKING</span><span class="path">' + e.url.split('/').slice(-2).join('/') + '<small>' + e.note + '</small></span><span class="digest">checking pin</span>';
     list.appendChild(card);
     const v = card.querySelector('.v');
     const d = card.querySelector('.digest');
+    if (typeof e.sha256 !== 'string' || e.sha256.length !== 64 || !/^[a-f0-9]{64}$/.test(e.sha256)) {
+      v.textContent = 'UNKNOWN'; v.className = 'v unknown'; unk++;
+      d.textContent = 'missing or invalid SHA-256 pin · no live fetch, verification unavailable';
+      continue;
+    }
     try {
-      const r = await fetch(e.url, { cache: 'no-store' });
+      const r = await fetch(e.url, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const b = await r.arrayBuffer();
       const h = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b))).map(x => x.toString(16).padStart(2,'0')).join('');
