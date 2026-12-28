@@ -30,7 +30,7 @@
 <body>
 <h1>SZL ESTATE — <span>TRACE RECEIPTS</span></h1>
 <div class="sub">receipt trust plane v0.1 · live sha256 verification in your browser · fail-closed · zero fabricated digests</div>
-<div class="banner"><b>HONESTY RULE:</b> PASS = live fetch + WebCrypto sha256 byte-exact match. FAIL = mismatch (displayed, never hidden). UNKNOWN = a missing or invalid pin, a blocked fetch (private corpus, CORS, network), or unavailable verification. Nothing renders PASS without a live byte match.</div>
+<div class="banner"><b>HONESTY RULE:</b> PASS = live fetch + WebCrypto sha256 byte-exact match. FAIL = mismatch (displayed, never hidden). UNKNOWN = a missing or invalid pin, a blocked fetch (private corpus, CORS, network), an oversized receipt, or unavailable verification. Nothing renders PASS without a live byte match.</div>
 <div id="summary">verifying …</div>
 <div id="list"></div>
 <footer>receipt copies pinned from wave-logs publish-time readbacks: LAP149 commit <a href="https://huggingface.co/datasets/SZLHOLDINGS/wave-logs/commit/ff8eaa0c716c9200774b9f56defb5ee416978dbf">ff8eaa0c</a>, LAP150 commit <a href="https://huggingface.co/datasets/SZLHOLDINGS/wave-logs/commit/6e3db3683ca9da8d5f3fccd313c73983a35b3e62">6e3db368</a> · private wave-logs entries remain unavailable to anonymous verification · CTO seat LAP151-TRUSTPLANE · probe win 33rd · <a href="https://huggingface.co/datasets/SZLHOLDINGS/wave-logs/tree/main/mesh/2026-12-09/ouroboros/lap151-trustplane">lap151 receipt pack</a></footer>
@@ -117,6 +117,73 @@ const MANIFEST = [
     "note": "train seat r38-verdict (private corpus, verified pin unavailable)"
   }
 ];
+const MAX_RECEIPT_BYTES = 1024 * 1024;
+
+function cancelReceiptStream(stream) {
+  try { void stream?.cancel('receipt verification stopped').catch(() => {}); }
+  catch {}
+}
+
+async function readBeforeDeadline(reader, signal) {
+  if (signal.aborted) throw new Error('receipt deadline elapsed');
+  let onAbort;
+  const expired = new Promise((_, reject) => {
+    onAbort = () => reject(new Error('receipt deadline elapsed'));
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+  try {
+    return await Promise.race([reader.read(), expired]);
+  } finally {
+    signal.removeEventListener('abort', onAbort);
+  }
+}
+
+async function readReceiptBytes(response, signal) {
+  if (!response.body || typeof response.body.getReader !== 'function') {
+    cancelReceiptStream(response.body);
+    throw new Error('streaming receipt read unavailable');
+  }
+  let reader;
+  try {
+    reader = response.body.getReader();
+  } catch (error) {
+    cancelReceiptStream(response.body);
+    throw error;
+  }
+  let complete = false;
+  try {
+    const length = response.headers.get('content-length');
+    // Header is an early rejection only: enforce the limit on actual bytes.
+    if (length !== null && (!/^[0-9]+$/.test(length) || !Number.isSafeInteger(Number(length)))) {
+      throw new Error('invalid receipt Content-Length');
+    }
+    if (length !== null && Number(length) > MAX_RECEIPT_BYTES) {
+      throw new Error('receipt exceeds 1 MiB');
+    }
+    const bytes = new Uint8Array(MAX_RECEIPT_BYTES);
+    let received = 0;
+    for (;;) {
+      if (signal.aborted) throw new Error('receipt deadline elapsed');
+      const { done, value } = await readBeforeDeadline(reader, signal);
+      if (signal.aborted) throw new Error('receipt deadline elapsed');
+      if (done) {
+        complete = true;
+        return bytes.subarray(0, received);
+      }
+      if (!(value instanceof Uint8Array) || value.byteLength === 0) throw new Error('invalid receipt stream chunk');
+      if (value.byteLength > MAX_RECEIPT_BYTES - received) {
+        throw new Error('receipt exceeds 1 MiB');
+      }
+      bytes.set(value, received);
+      received += value.byteLength;
+    }
+  } finally {
+    // Cancel on failure but never wait indefinitely for stream cancellation.
+    if (!complete) cancelReceiptStream(reader);
+    reader.releaseLock();
+  }
+}
+
 (async () => {
   const list = document.getElementById('list');
   const sum = document.getElementById('summary');
@@ -134,10 +201,15 @@ const MANIFEST = [
       continue;
     }
     try {
-      const r = await fetch(e.url, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const b = await r.arrayBuffer();
+      const signal = AbortSignal.timeout(10000);
+      const r = await fetch(e.url, { cache: 'no-store', signal });
+      if (!r.ok) {
+        cancelReceiptStream(r.body);
+        throw new Error('HTTP ' + r.status);
+      }
+      const b = await readReceiptBytes(r, signal);
       const h = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b))).map(x => x.toString(16).padStart(2,'0')).join('');
+      if (signal.aborted) throw new Error('receipt deadline elapsed');
       if (h === e.sha256) { v.textContent = 'PASS'; v.className = 'v pass'; pass++; d.textContent = 'expected ' + e.sha256 + ' · got exact match'; }
       else { v.textContent = 'FAIL'; v.className = 'v fail'; fail++; d.textContent = 'expected ' + e.sha256 + ' · got ' + h; }
     } catch (err) {

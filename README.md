@@ -16,7 +16,12 @@ This Space is that plane, client-only and fail-closed:
 
 - LIVE VERIFY: every artifact with a valid expected digest is fetched live in your browser and its sha256 is recomputed
   via WebCrypto. PASS means byte-exact match against the pinned digest. FAIL means mismatch (shown, not hidden).
-  UNKNOWN means an invalid or missing pin, a failed fetch, or verification unavailable. An anonymous fetch is bounded by a ten-second deadline. The cell renders UNKNOWN, never PASS.
+  UNKNOWN means an invalid or missing pin, a failed fetch, an oversized receipt, or verification unavailable.
+  Each browser fetch uses a ten-second deadline and reads at most 1 MiB of actual receipt bytes for hashing.
+  A declared Content-Length can reject oversized or invalid headers early, but actual streamed bytes always
+  determine the cap independently. A response without a streaming reader, an over-limit body, or a read
+  exceeding the deadline stays UNKNOWN, never PASS. An unfinished read is canceled on a best-effort basis;
+  no partial digest is used. All ten currently vendored receipts fit within this per-receipt limit.
 - RECEIPT COPIES: /receipts/ holds public, secret-scanned copies of the LAP149 Fahlgren study pack and the
   LAP150 frontier-push pack (10 files). Digests are pinned from publish-time readbacks of the wave-logs
   corpus at commits ff8eaa0c (lap149) and 6e3db368 (lap150).

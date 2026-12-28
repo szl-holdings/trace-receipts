@@ -31,7 +31,14 @@ async function render(entries, fetcher, crypto = webcrypto) {
   };
   const context = {
     document, crypto, Uint8Array,
-    AbortSignal: { timeout: duration => { timers.push(duration); return { duration }; } },
+    AbortSignal: { timeout: duration => {
+      timers.push(duration);
+      const controller = new AbortController();
+      const signal = controller.signal;
+      Object.defineProperty(signal, 'duration', { value: duration });
+      Object.defineProperty(signal, 'testAbort', { value: () => controller.abort() });
+      return signal;
+    } },
     fetch: async (path, options) => { calls.push(path); return fetcher(path, options); }
   };
   const rewritten = source.replace(pattern, () => 'const MANIFEST = ' + JSON.stringify(entries) + ';');
@@ -39,7 +46,37 @@ async function render(entries, fetcher, crypto = webcrypto) {
   return { cards, summary, calls, timers };
 }
 
-const response = bytes => ({ ok: true, arrayBuffer: async () => bytes });
+const CAP = 1024 * 1024;
+
+function streamedResponse(chunks, { length = null, events = [], pendingCancel = false } = {}) {
+  let index = 0;
+  return {
+    ok: true,
+    headers: { get: key => key === 'content-length' ? length : null },
+    body: { getReader: () => ({
+      async read() {
+        events.push('read');
+        return index < chunks.length ? { done: false, value: chunks[index++] } : { done: true };
+      },
+      cancel() {
+        events.push('cancel');
+        return pendingCancel ? new Promise(() => {}) : Promise.resolve();
+      },
+      releaseLock() { events.push('release'); }
+    }) },
+    async arrayBuffer() {
+      events.push('arrayBuffer');
+      return Buffer.concat(chunks);
+    }
+  };
+}
+
+const response = bytes => streamedResponse([bytes]);
+const entryFor = bytes => ({
+  url: 'fixture/bounded-receipt',
+  note: 'synthetic receipt',
+  sha256: createHash('sha256').update(bytes).digest('hex')
+});
 
 test('every vendored receipt matches its immutable declared SHA-256', async () => {
   assert.equal(locals.length, 10);
@@ -102,4 +139,167 @@ test('aborted requests and unavailable WebCrypto never yield PASS', async () => 
   assert.equal(result.calls.length, entries.length);
   assert.equal(result.cards.filter(el => el.status.textContent === 'UNKNOWN').length, entries.length);
   assert.match(result.summary.textContent, /0 PASS · 0 FAIL · 2 UNKNOWN/);
+});
+
+test('exact-cap streamed bytes hash byte-for-byte without an arrayBuffer fallback', async () => {
+  const bytes = Buffer.alloc(CAP, 0xa5);
+  const events = [];
+  const result = await render([entryFor(bytes)], async () =>
+    streamedResponse([bytes.subarray(0, 29), bytes.subarray(29)], { events }));
+  assert.equal(result.cards[0].status.textContent, 'PASS');
+  assert.deepEqual(events, ['read', 'read', 'read', 'release']);
+});
+
+test('native Response and ReadableStream retain exact bytes, including zero and high bytes', async () => {
+  const bytes = new Uint8Array([0x00, 0xff, 0x80, 0x01]);
+  const result = await render([entryFor(bytes)], async () => new Response(new ReadableStream({
+    start(controller) {
+      controller.enqueue(bytes.subarray(0, 1));
+      controller.enqueue(bytes.subarray(1));
+      controller.close();
+    }
+  })));
+  assert.equal(result.cards[0].status.textContent, 'PASS');
+});
+
+test('actual streamed bytes enforce the cap even if Content-Length is absent or understated', async () => {
+  const first = Buffer.alloc(CAP, 0xa5);
+  const last = Buffer.from([0x29]);
+  const entry = entryFor(Buffer.concat([first, last]));
+  for (const length of [null, '7']) {
+    const events = [];
+    const result = await render([entry], async () => streamedResponse([first, last], { length, events }));
+    assert.equal(result.cards[0].status.textContent, 'UNKNOWN');
+    assert.match(result.cards[0].digest.textContent, /exceeds 1 MiB/);
+    assert.deepEqual(events, ['read', 'read', 'cancel', 'release']);
+    assert.match(result.summary.textContent, /0 PASS · 0 FAIL · 1 UNKNOWN/);
+  }
+});
+
+test('oversized and invalid declared lengths stop before reading even matching bytes', async () => {
+  const bytes = Buffer.from([8, 9, 0]);
+  for (const length of [String(CAP + 1), '3, 3', '-3', '1e1', '9007199254740992']) {
+    const events = [];
+    const result = await render([entryFor(bytes)], async () =>
+      streamedResponse([bytes], { length, events }));
+    assert.equal(result.cards[0].status.textContent, 'UNKNOWN');
+    assert.deepEqual(events, ['cancel', 'release']);
+  }
+});
+
+test('missing streaming reader is UNKNOWN rather than unbounded fallback', async () => {
+  const bytes = Buffer.from([1, 9, 2]);
+  let arrayBufferCalled = false;
+  const result = await render([entryFor(bytes)], async () => ({
+    ok: true, body: null,
+    async arrayBuffer() { arrayBufferCalled = true; return bytes; }
+  }));
+  assert.equal(result.cards[0].status.textContent, 'UNKNOWN');
+  assert.equal(arrayBufferCalled, false);
+  assert.match(result.cards[0].digest.textContent, /streaming receipt read unavailable/);
+});
+
+test('oversize cleanup does not wait for a pending cancellation', { timeout: 1000 }, async () => {
+  const bytes = Buffer.alloc(CAP + 1);
+  const events = [];
+  const result = await render([entryFor(bytes)], async () =>
+    streamedResponse([bytes], { events, pendingCancel: true }));
+  assert.equal(result.cards[0].status.textContent, 'UNKNOWN');
+  assert.deepEqual(events, ['read', 'cancel', 'release']);
+});
+
+test('request abort settles a stuck read and does not wait for its cancellation', { timeout: 1000 }, async () => {
+  const bytes = Buffer.from([0xff]);
+  const events = [];
+  const result = await render([entryFor(bytes)], async (_, { signal }) => ({
+    ok: true,
+    headers: { get: () => null },
+    body: { getReader: () => ({
+      read() {
+        events.push('read');
+        setImmediate(() => signal.testAbort());
+        return new Promise(() => {});
+      },
+      cancel() { events.push('cancel'); return new Promise(() => {}); },
+      releaseLock() { events.push('release'); }
+    }) },
+    async arrayBuffer() { events.push('arrayBuffer'); return bytes; }
+  }));
+  assert.equal(result.cards[0].status.textContent, 'UNKNOWN');
+  assert.match(result.cards[0].digest.textContent, /deadline elapsed/);
+  assert.deepEqual(events, ['read', 'cancel', 'release']);
+});
+
+test('invalid chunks and stream read errors are UNKNOWN and release the reader', async () => {
+  const entry = entryFor(Buffer.from([4]));
+  for (const read of [
+    async () => ({ done: false, value: 'not bytes' }),
+    async () => { throw new Error('read failed'); }
+  ]) {
+    const events = [];
+    const result = await render([entry], async () => ({
+      ok: true,
+      headers: { get: () => null },
+      body: { getReader: () => ({
+        read,
+        cancel() { events.push('cancel'); return Promise.reject(new Error('cancel failed')); },
+        releaseLock() { events.push('release'); }
+      }) }
+    }));
+    assert.equal(result.cards[0].status.textContent, 'UNKNOWN');
+    assert.deepEqual(events, ['cancel', 'release']);
+  }
+});
+
+test('empty non-final chunks fail closed rather than repeatedly polling the stream', async () => {
+  const events = [];
+  const bytes = Buffer.alloc(0);
+  let digestCalls = 0;
+  const result = await render([entryFor(bytes)], async () =>
+    streamedResponse([bytes], { events }), {
+    subtle: { async digest() { digestCalls++; throw new Error('must not hash incomplete stream'); } }
+  });
+  assert.equal(result.cards[0].status.textContent, 'UNKNOWN');
+  assert.match(result.cards[0].digest.textContent, /invalid receipt stream chunk/);
+  assert.deepEqual(events, ['read', 'cancel', 'release']);
+  assert.equal(digestCalls, 0);
+});
+
+test('failure acquiring a streaming reader cancels the body without a digest', async () => {
+  const bytes = Buffer.from([7]);
+  const events = [];
+  let digestCalls = 0;
+  const result = await render([entryFor(bytes)], async () => ({
+    ok: true,
+    headers: { get: () => null },
+    body: {
+      getReader() { events.push('getReader'); throw new TypeError('body locked'); },
+      cancel() { events.push('cancel'); return Promise.reject(new Error('already locked')); }
+    }
+  }), {
+    subtle: { async digest() { digestCalls++; throw new Error('must not hash unread stream'); } }
+  });
+  assert.equal(result.cards[0].status.textContent, 'UNKNOWN');
+  assert.match(result.cards[0].digest.textContent, /body locked/);
+  assert.deepEqual(events, ['getReader', 'cancel']);
+  assert.equal(digestCalls, 0);
+});
+
+test('non-OK responses cancel their unneeded body and verification continues', { timeout: 1000 }, async () => {
+  const bytes = Buffer.from([7, 8]);
+  const entry = entryFor(bytes);
+  const entries = [entry, { ...entry, url: 'fixture/next-receipt' }];
+  const events = [];
+  const result = await render(entries, async path => path === entry.url ? ({
+    ok: false, status: 503,
+    body: {
+      getReader() { events.push('getReader'); throw new Error('must not read'); },
+      cancel() { events.push('cancel'); return new Promise(() => {}); }
+    },
+    arrayBuffer() { events.push('arrayBuffer'); throw new Error('must not read'); }
+  }) : response(bytes));
+  assert.deepEqual(events, ['cancel']);
+  assert.equal(result.cards[0].status.textContent, 'UNKNOWN');
+  assert.equal(result.cards[1].status.textContent, 'PASS');
+  assert.match(result.summary.textContent, /1 PASS · 0 FAIL · 1 UNKNOWN/);
 });
