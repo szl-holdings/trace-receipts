@@ -303,3 +303,13 @@ test('non-OK responses cancel their unneeded body and verification continues', {
   assert.equal(result.cards[1].status.textContent, 'PASS');
   assert.match(result.summary.textContent, /1 PASS · 0 FAIL · 1 UNKNOWN/);
 });
+
+test('public Space references use immutable historical revisions', () => {
+  const references = manifest.filter(e => e.url.startsWith('https://huggingface.co/spaces/'));
+  assert.equal(references.length, 4);
+  for (const entry of references) {
+    const url = new URL(entry.url);
+    assert.match(url.pathname, /^\/spaces\/SZLHOLDINGS\/[^/]+\/resolve\/[a-f0-9]{40}\/(README\.md|index\.html)$/);
+    assert.match(entry.note, /historical snapshot/);
+  }
+});
