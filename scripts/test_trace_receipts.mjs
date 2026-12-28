@@ -10,7 +10,7 @@ const html = await readFile(new URL('index.html', root), 'utf8');
 const source = html.match(/<script>\s*([\s\S]*?)<\/script>/)[1];
 const pattern = /const MANIFEST = (\[[\s\S]*?\]);/;
 const manifest = JSON.parse(source.match(pattern)[1]);
-const locals = manifest.filter(entry => entry.url.startsWith('receipts/'));
+const locals = manifest.filter(entry => entry.url.startsWith('receipts/') || entry.vendored_path);
 const unavailable = manifest.filter(entry => entry.sha256 === null);
 const missingPath = 'https://huggingface.co/datasets/SZLHOLDINGS/wave-logs/resolve/main/mesh/2026-12-09/ouroboros/lap151-r38-verdict/lap151_receipt.json';
 
@@ -89,7 +89,7 @@ test('every vendored receipt matches its immutable declared SHA-256', async () =
     }
   }
   for (const entry of locals) {
-    const bytes = await readFile(fileURLToPath(new URL(entry.url, root)));
+    const bytes = await readFile(fileURLToPath(new URL(entry.vendored_path ?? entry.url, root)));
     assert.equal(createHash('sha256').update(bytes).digest('hex'), entry.sha256, entry.url);
   }
 });
@@ -98,8 +98,9 @@ test('valid vendored bytes PASS, unavailable remote entries UNKNOWN, missing pin
   const result = await render(manifest, async (path, options) => {
     assert.equal(options.cache, 'no-store');
     assert.equal(options.signal.duration, 10000);
-    if (!path.startsWith('receipts/')) return { ok: false, status: 401 };
-    return response(await readFile(new URL(path, root)));
+    const copyPath = manifest.find(entry => entry.url === path)?.vendored_path ?? path;
+    if (!copyPath.startsWith('receipts/')) return { ok: false, status: 401 };
+    return response(await readFile(new URL(copyPath, root)));
   });
   assert.equal(result.cards.filter(el => el.status.textContent === 'PASS').length, 10);
   assert.equal(result.cards.filter(el => el.status.textContent === 'UNKNOWN').length, 6);
@@ -306,10 +307,19 @@ test('non-OK responses cancel their unneeded body and verification continues', {
 
 test('public Space references use immutable historical revisions', () => {
   const references = manifest.filter(e => e.url.startsWith('https://huggingface.co/spaces/'));
-  assert.equal(references.length, 4);
+  assert.equal(references.length, 5);
   for (const entry of references) {
     const url = new URL(entry.url);
-    assert.match(url.pathname, /^\/spaces\/SZLHOLDINGS\/[^/]+\/resolve\/[a-f0-9]{40}\/(README\.md|index\.html)$/);
+    assert.match(url.pathname, /^\/spaces\/SZLHOLDINGS\/[^/]+\/resolve\/[a-f0-9]{40}\/(README\.md|index\.html|receipts\/lap150\/lap150_lph_index\.html)$/);
     assert.match(entry.note, /historical snapshot/);
+  }
+});
+
+test('vendored HTML receipts fetch raw immutable bytes instead of the static HTML renderer', () => {
+  const htmlCopies = locals.filter(entry => (entry.vendored_path ?? entry.url).endsWith('.html'));
+  assert.equal(htmlCopies.length, 1);
+  for (const entry of htmlCopies) {
+    assert.match(entry.url, /^https:\/\/huggingface\.co\/spaces\/SZLHOLDINGS\/trace-receipts\/resolve\/[a-f0-9]{40}\/receipts\//);
+    assert.match(entry.vendored_path, /^receipts\//);
   }
 });
