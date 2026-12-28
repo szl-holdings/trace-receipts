@@ -26,6 +26,7 @@ This Space is that plane, client-only and fail-closed:
   LAP150 frontier-push pack (10 files). Digests are pinned from publish-time readbacks of the wave-logs
   corpus at commits ff8eaa0c (lap149) and 6e3db368 (lap150).
 - HISTORICAL PUBLIC REFERENCES: the four public Space artifacts use full immutable commit revisions whose bytes match the original declared digests. They verify historical snapshots, not the current applications. No expected digest was changed to obtain a pass.
+- RAW HTML TRANSPORT: the vendored HTML receipt is fetched from an immutable raw repository URL. The static application host injects an HTML wrapper into served HTML files, which changes their bytes. The local copy and expected digest are unchanged; the browser verifies the raw copy instead. This does not execute the HTML receipt.
 - PRIVATE CORPUS DISCLOSED: the wave-logs dataset itself is private; entries with valid pins attempt a live
   fetch and show UNKNOWN when inaccessible. The LAP151 r38-verdict receipt had a 62-character digest in the original manifest. Its expected SHA-256 is unavailable pending confirmation from an immutable publisher record, and its row stays UNKNOWN without fetching. No digest is ever displayed as verified without a live byte match.
 - ZERO FABRICATION: the historical declared digests for other entries are unchanged. The ten vendored receipt copies can be checked against their original pins independently. An incomplete pin cannot establish integrity and is never repaired by guessing.
