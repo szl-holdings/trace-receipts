@@ -22,7 +22,7 @@
   .v.unknown { color:var(--unk); border:1px solid #3a4570; }
   .path { font-size:11px; word-break:break-all; color:var(--fg); flex:1 1 260px; }
   .path small { color:var(--dim); display:block; }
-  .digest { font-size:10px; color:var(--dim); flex:1 1 100%; }
+  .digest { font-size:10px; color:var(--dim); flex:1 1 100%; overflow-wrap:anywhere; }
   footer { margin-top:24px; color:var(--dim); font-size:11px; border-top:1px solid #222c55; padding-top:10px; }
   footer a { color:var(--acc); }
 </style>
@@ -32,7 +32,7 @@
 <div class="sub">receipt trust plane v0.1 · live sha256 verification in your browser · fail-closed · zero fabricated digests</div>
 <div class="banner"><b>HONESTY RULE:</b> PASS = live fetch + WebCrypto sha256 byte-exact match. FAIL = mismatch (displayed, never hidden). UNKNOWN = a missing or invalid pin, a blocked fetch (private corpus, CORS, network), an oversized receipt, or unavailable verification. Nothing renders PASS without a live byte match.</div>
 <div class="banner">Public Space references verify historical snapshots at immutable revisions. A PASS establishes those bytes; it does not certify the current application.</div>
-<div id="summary">verifying …</div>
+<div id="summary" role="status">verifying …</div>
 <div id="list"></div>
 <footer>receipt copies pinned from wave-logs publish-time readbacks: LAP149 commit <a href="https://huggingface.co/datasets/SZLHOLDINGS/wave-logs/commit/ff8eaa0c716c9200774b9f56defb5ee416978dbf">ff8eaa0c</a>, LAP150 commit <a href="https://huggingface.co/datasets/SZLHOLDINGS/wave-logs/commit/6e3db3683ca9da8d5f3fccd313c73983a35b3e62">6e3db368</a> · private wave-logs entries remain unavailable to anonymous verification · CTO seat LAP151-TRUSTPLANE · probe win 33rd · <a href="https://huggingface.co/datasets/SZLHOLDINGS/wave-logs/tree/main/mesh/2026-12-09/ouroboros/lap151-trustplane">lap151 receipt pack</a></footer>
 <script>

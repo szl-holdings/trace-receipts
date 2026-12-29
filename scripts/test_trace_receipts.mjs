@@ -323,3 +323,17 @@ test('vendored HTML receipts fetch raw immutable bytes instead of the static HTM
     assert.match(entry.vendored_path, /^receipts\//);
   }
 });
+
+test('64-character digests can wrap inside a card on narrow screens', () => {
+  const rule = html.match(/^\s*\.digest\s*\{([^}]*)\}/m);
+  assert.ok(rule, 'missing .digest rule');
+  // "anywhere" (unlike "break-word") also lowers the flex item's min-content width.
+  assert.match(rule[1], /(?:^|;)\s*overflow-wrap:\s*anywhere\s*(?:;|$)/);
+});
+
+test('the verification summary is a status live region present before the script runs', () => {
+  const summary = html.slice(0, html.indexOf('<script>')).match(/<div\b[^>]*\bid="summary"[^>]*>([^<]*)<\/div>/);
+  assert.ok(summary, 'missing static summary element');
+  assert.match(summary[0], /\srole="status"/);
+  assert.equal(summary[1], 'verifying …');
+});
